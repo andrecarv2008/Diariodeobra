@@ -40,7 +40,7 @@ const heHours=r=>(r.he||[]).reduce((s,e)=>s+e.h,0);
 const heTotal=r=>(r.he||[]).reduce((s,e)=>s+(e.valor||0),0);
 const headcount=r=>r.efetivo.reduce((a,e)=>a+(+e.q||0),0);
 const loaded=new Set();
-let store=null,assets=null,downloads=null;
+let store=null,assets=null,downloads=null,shared=false;
 function cloudStore(db){return{
   watch(col,cb,err){db.collection(col).onSnapshot(s=>cb(s.docs.map(d=>({...d.data(),id:d.id})),!s.metadata.fromCache),err)},
   set(col,id,o){const c={...o};delete c.id;return db.collection(col).doc(id).set(c)},
@@ -59,6 +59,61 @@ async function localStore(){
     async del(col,id){idb?await tx("readwrite",s=>s.delete(col+"/"+id)):mem.delete(col+"/"+id);await emit(col)},
     async get(col,id){return (idb?await tx("readonly",s=>s.get(col+"/"+id)):mem.get(col+"/"+id))||null}
   }
+}
+/* banco compartilhado na Vercel (api/data.js): mesmos dados em qualquer aparelho */
+async function api(method,qs,body){
+  for(;;){
+    const h={};const k=ls.get("rdo-key");if(k)h["x-app-key"]=k;if(body!==undefined)h["Content-Type"]="application/json";
+    const r=await fetch("/api/data"+qs,{method,headers:h,body:body===undefined?undefined:JSON.stringify(body),cache:"no-store"});
+    if(r.status===401){const n=prompt("Digite a senha de acesso do Diário de Obra:");if(n===null)throw Object.assign(new Error("unauthorized"),{status:401});ls.set("rdo-key",n.trim());continue}
+    const j=await r.json().catch(()=>null);
+    if(!r.ok)throw Object.assign(new Error(j?.error||"HTTP "+r.status),{status:r.status});
+    return j;
+  }
+}
+async function remoteStore(){
+  const first=await api("GET","?all=1");
+  const vers=first.vers||{},docs=first.cols||{},subs={},fotos=new Map();
+  const pull=async col=>{const r=await api("GET","?col="+col);vers[col]=r.ver;docs[col]=r.docs;subs[col]?.(r.docs,true)};
+  let busy=false;
+  const poll=async()=>{
+    if(busy||document.hidden)return;busy=true;
+    try{const{vers:v}=await api("GET","");for(const c of Object.keys(subs))if((v[c]||0)!==(vers[c]||0))await pull(c)}catch{}
+    finally{busy=false}
+  };
+  setInterval(poll,20000);
+  document.addEventListener("visibilitychange",poll);window.addEventListener("focus",poll);window.addEventListener("online",poll);
+  return{
+    watch(col,cb){subs[col]=cb;cb(docs[col]||[],true)},
+    async set(col,id,o){
+      if(col==="fotos"){await api("PUT",`?col=fotos&id=${encodeURIComponent(id)}`,o);fotos.set(id,o);return}
+      await api("PUT",`?col=${col}&id=${encodeURIComponent(id)}`,o);await pull(col);
+    },
+    async del(col,id){
+      if(col==="fotos"){await api("DELETE",`?col=fotos&id=${encodeURIComponent(id)}`);fotos.delete(id);return}
+      await api("DELETE",`?col=${col}&id=${encodeURIComponent(id)}`);await pull(col);
+    },
+    async get(col,id){
+      if(col!=="fotos")return(docs[col]||[]).find(d=>d.id===id)||null;
+      if(!fotos.has(id))fotos.set(id,api("GET",`?col=fotos&id=${encodeURIComponent(id)}`).catch(e=>{fotos.delete(id);if(e.status===404)return null;throw e}));
+      return await fotos.get(id);
+    }
+  };
+}
+/* dados lançados antes, no modo local deste aparelho: oferece enviar ao banco compartilhado */
+async function migrateLocal(){
+  if(ls.get("rdo-migrado"))return;
+  let idb;try{idb=await new Promise((ok,no)=>{const r=indexedDB.open("rdo-ac",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}catch{return}
+  const all=await new Promise((ok,no)=>{const t=idb.transaction("kv","readonly"),s=t.objectStore("kv"),out=[];const c=s.openCursor();c.onsuccess=()=>{const x=c.result;if(x){out.push([x.key,x.value]);x.continue()}else ok(out)};c.onerror=()=>no(c.error)});
+  const items=all.filter(([k])=>typeof k==="string"&&k.includes("/")).map(([k,v])=>{const i=k.indexOf("/");return{col:k.slice(0,i),id:k.slice(i+1),v}}).filter(x=>x.col==="fotos"||x.col in data);
+  const novos=items.filter(x=>x.col==="fotos"||!data[x.col].some(d=>d.id===x.id));
+  if(!novos.length){ls.set("rdo-migrado",1);return}
+  const regs=novos.filter(x=>x.col!=="fotos").length;
+  if(!confirm(`Este aparelho tem ${regs} registro(s) e ${novos.length-regs} foto(s) salvos só nele, de antes do banco compartilhado.\n\nEnviar para o banco compartilhado, para aparecerem em todos os aparelhos?`)){ls.set("rdo-migrado",1);return}
+  toast("Enviando dados deste aparelho…");let falhas=0;
+  for(const x of novos.sort((a,b)=>(a.col==="fotos"?0:1)-(b.col==="fotos"?0:1))){try{await store.set(x.col,x.id,x.v)}catch{falhas++}}
+  if(falhas)toast(`${falhas} item(ns) não foram enviados. Abra o app de novo para tentar outra vez.`);
+  else{ls.set("rdo-migrado",1);toast("Dados deste aparelho enviados ao banco compartilhado.")}
 }
 async function write(fn,ok){
   if(!store){toast("Aguarde os dados carregarem.");return false}
@@ -793,11 +848,23 @@ tab();loadForm();renderTeam();renderExpenses();renderDash();renderRules();render
   if(db){
     store=cloudStore(db);
     if(user&&await user.canEdit()===false)banner("Seu acesso não permite ver ou alterar os dados. Peça ao dono do app o acesso de Editor.");
-  }else{store=await localStore();banner("Modo local: os dados ficam somente neste aparelho e podem ser perdidos se o navegador for limpo.")}
+  }else if(location.protocol==="file:"){store=await localStore();banner("Modo local: os dados ficam somente neste aparelho e podem ser perdidos se o navegador for limpo.")}
+  else{
+    try{store=await remoteStore();shared=true}
+    catch(e){
+      const stop=m=>{banner(m);$("loading").hidden=true};
+      if(e.status===401)return stop("É preciso a senha de acesso para ver os dados. Recarregue a página para digitá-la.");
+      if(!e.status)return stop("Sem conexão com o servidor. Verifique a internet e recarregue a página.");
+      if(e.status!==404&&e.status!==503)return stop("Não foi possível acessar o banco compartilhado ("+e.message+"). Recarregue a página.");
+      store=await localStore();
+      banner(e.status===503?"Banco compartilhado ainda não configurado na Vercel. Por enquanto os dados ficam somente neste aparelho.":"Modo local: os dados ficam somente neste aparelho e podem ser perdidos se o navegador for limpo.");
+    }
+  }
   const slow=setTimeout(()=>banner("Ainda não foi possível carregar os dados. Verifique a internet."),10000);
   for(const col of Object.keys(data))store.watch(col,(docs,fresh)=>{
     data[col]=docs;
     if(fresh){loaded.add(col);if(loaded.size===Object.keys(data).length){clearTimeout(slow);$("loading").hidden=true;document.querySelector("main").inert=false}}
     renderAll(col);
   },()=>{clearTimeout(slow);$("loading").hidden=true;banner("Não foi possível acessar os dados. Feche e abra o app novamente.")});
+  if(shared)setTimeout(()=>migrateLocal().catch(()=>{}),1000);
 })();
