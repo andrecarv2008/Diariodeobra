@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08081c">
+<title>Diário de Obra AC</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header><div class="wrap"><img id="logo" alt="AC Construção Civil"><div class="hside"><button id="theme" type="button"></button><span id="hoje"></span></div></div></header>
+<main class="wrap">
+  <div class="banner" id="banner" hidden></div>
+  <p class="hint" id="loading">Carregando seus dados…</p>
+
+  <section class="view" id="v-rdo">
+    <h1>Relatório diário de obra</h1>
+    <div class="card"><div class="body">
+      <div class="row"><label>Obra<select id="r-obra"></select></label><button class="fix" id="obra-new">Nova</button><button class="fix" id="obra-edit">Editar</button></div>
+      <div class="row"><label>Data<input type="date" id="r-data"></label><label>Responsável<input id="r-resp" maxlength="80"></label></div>
+      <p class="status" id="r-status" aria-live="polite"></p>
+      <button id="r-copy">Copiar efetivo e atividades do último relatório</button>
+    </div></div>
+    <div class="card"><h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>Clima</h2><div class="body">
+      <label>Manhã</label><div class="seg" id="c-manha"></div>
+      <label>Tarde</label><div class="seg" id="c-tarde"></div>
+    </div></div>
+    <div class="card"><h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6M16 5a3.5 3.5 0 010 6.5M18 14.5c2 .8 3.2 2.600 3.500 5.500"/></svg>Presença da equipe <span id="pr-total"></span></h2><div class="body">
+      <button id="pr-all">Marcar todos como presentes</button>
+      <div class="list" id="pr-list" style="gap:10px"></div>
+      <label>Incluir quem veio de outra obra<select id="pr-extra"></select></label>
+      <p class="hint">Depois desmarque quem faltou. O efetivo por função é atualizado pela presença; terceiros você soma no quadro abaixo.</p>
+    </div></div>
+    <div class="card"><h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6M16 5a3.5 3.5 0 010 6.5M18 14.5c2 .8 3.2 2.600 3.500 5.500"/></svg>Efetivo por função <span id="ef-total"></span></h2><div class="body">
+      <div id="ef-list" class="list" style="gap:8px"></div>
+      <div class="row"><label>Outra função<input id="ef-new" maxlength="40"></label><button class="fix" id="ef-add">Adicionar</button></div>
+    </div></div>
+    <div class="card"><h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Horas extras <span id="he-total"></span></h2><div class="body">
+      <label>Tipo do dia<select id="r-fer"><option value="">Automático</option><option value="s">Feriado (100%)</option><option value="n">Dia útil normal</option></select></label>
+      <p class="status" id="he-day"></p>
+      <div class="list" id="he-list" style="gap:8px"></div>
+      <div class="row"><label>Funcionário<select id="he-emp"></select></label><label style="flex:0 0 78px">Horas<input id="he-h" inputmode="decimal" placeholder="2"></label></div>
+      <div class="row"><button id="he-add">Adicionar</button><button id="he-all">Todos os presentes</button></div>
+    </div></div>
+    <div class="card"><h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8M20 13v7H4V4h11"/></svg>Atividades</h2><div class="body"><div id="at-list" class="list" style="gap:12px"></div><button id="at-add">Adicionar atividade</button></div></div>
+    <div class="card"><h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2zM12 10v5M12 18v.100"/></svg>Ocorrências</h2><div class="body"><div id="oc-list" class="list" style="gap:12px"></div><button id="oc-add">Adicionar ocorrência</button></div></div>
+    <div class="card"><h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l2-3h4l2 3"/></svg>Fotos</h2><div class="body">
+      <div id="ft-list" class="list" style="gap:12px"></div>
+      <label>Tirar ou escolher fotos<input type="file" id="ft-in" accept="image/*" multiple></label>
+    </div></div>
+    <div id="savebar"><button class="primary" id="r-save">Salvar relatório</button></div>
+    <button class="danger" id="r-del" hidden>Excluir relatório salvo</button>
+    <div class="card"><h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>Relatório em PDF</h2><div class="body">
+      <label class="check"><input type="checkbox" id="pdf-values" checked>Incluir valores em R$ (desmarque antes de enviar a cliente)</label>
+      <button id="pdf-day">Gerar PDF deste dia</button>
+      <label>Semana (escolha qualquer dia dela)<input type="date" id="pdf-week-date"></label>
+      <p class="hint" id="week-info"></p>
+      <button class="primary" id="pdf-week">Gerar PDF semanal</button>
+    </div></div>
+    <div class="card"><h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Relatórios salvos desta obra</h2><div class="body"><div class="list" id="r-history"></div></div></div>
+  </section>
+
+  <section class="view" id="v-calendario" hidden>
+    <h1>Calendário da obra</h1>
+    <div class="card"><div class="body">
+      <label>Obra<select id="k-obra"></select></label>
+      <div class="calnav"><button id="k-prev" aria-label="Mês anterior">‹</button><b id="k-title"></b><button id="k-next" aria-label="Próximo mês">›</button><button id="k-today">Hoje</button></div>
+      <p class="hint" id="k-sum"></p>
+      <div class="cgrid" id="k-grid"></div>
+      <div class="legend"><span style="--c:var(--bar)">Registrado</span><span style="--c:#d98a00">Com ocorrência</span><span style="--c:var(--danger)">Impraticável</span><span style="--c:var(--brand2)">Número = efetivo</span></div>
+      <p class="hint">HE = dia com hora extra. Toque em um dia para ver os registros.</p>
+    </div></div>
+    <div id="k-day" style="display:flex;flex-direction:column;gap:14px" aria-live="polite"></div>
+  </section>
+
+  <section class="view" id="v-equipe" hidden>
+    <h1>Funcionários</h1>
+    <button class="primary" id="emp-new">Cadastrar funcionário</button>
+    <div class="tiles" id="emp-tiles"></div>
+    <div class="card"><div class="body"><label>Buscar por nome ou função<input id="emp-q" type="search"></label><div class="list" id="emp-list"></div></div></div>
+    <div class="card"><h2>Regras de hora extra</h2><div class="body">
+      <div class="row"><label>Dia útil (%)<input id="c-pct" inputmode="decimal"></label><label>Horas/mês<input id="c-div" inputmode="numeric"></label><label>Horas/diária<input id="c-hd" inputmode="decimal"></label></div>
+      <p class="hint">Sábado, domingo e feriado: 100%, em todas as horas lançadas. Os feriados nacionais e a Sexta-feira Santa já estão incluídos.</p>
+      <button id="c-save">Salvar regras</button>
+      <div class="list" id="fer-list"></div>
+      <div class="row"><label>Feriado local (data)<input type="date" id="fer-d"></label><label>Nome<input id="fer-n" maxlength="60"></label></div>
+      <button id="fer-add">Adicionar feriado</button>
+    </div></div>
+  </section>
+
+  <section class="view" id="v-gastos" hidden>
+    <h1>Financeiro</h1>
+    <div class="seg2" id="f-mode"><button data-fm="g" aria-pressed="true">Gastos</button><button data-fm="r" aria-pressed="false">Receitas</button></div>
+    <button class="primary" id="g-new">Lançar gasto</button>
+    <button class="primary" id="rc-new" hidden>Lançar receita (medição)</button>
+    <div class="card"><div class="body">
+      <div class="row"><label>Mês<input type="month" id="g-mes"></label><label>Obra<select id="g-obra"></select></label></div>
+      <p class="status" id="g-total"></p>
+      <div class="list" id="g-list"></div>
+    </div></div>
+  </section>
+
+  <section class="view" id="v-painel" hidden>
+    <h1>Painel</h1>
+    <div class="seg2" id="p-mode"><button data-pm="dash" aria-pressed="true">Dashboard</button><button data-pm="dre" aria-pressed="false">DRE</button></div>
+    <div class="card"><div class="body">
+      <div class="row"><label>Mês<input type="month" id="p-mes"></label><label>Obra<select id="p-obra"></select></label></div>
+    </div></div>
+
+    <div class="stack" id="p-dash">
+      <div class="banner" id="p-norec" hidden>Nenhuma receita lançada neste mês, então o resultado mostra só custos. Lance as medições para calcular lucro e margem.<button id="p-rec" class="primary" style="margin-top:8px;width:100%">Lançar receita</button></div>
+      <div class="tiles" id="p-tiles"></div>
+      <div class="card"><h2>Receita e custos, últimos 6 meses</h2><div class="body"><div id="p-chart"></div><div class="legend"><span style="--c:var(--bar)">Receita líquida</span><span style="--c:var(--yellow)">Custos e despesas</span><span style="--c:var(--ok)">Número = resultado</span></div></div></div>
+      <div class="card"><h2>Resultado por obra</h2><div class="body" id="p-byobra"></div></div>
+      <div class="card"><h2>Operação do mês (registros do diário)</h2><div class="body"><div class="tiles" id="p-ops"></div></div></div>
+      <div class="card"><h2>Frequência no mês</h2><div class="body" id="p-freq"></div></div>
+      <div class="card"><h2>Horas extras por funcionário</h2><div class="body"><div id="p-he" style="display:flex;flex-direction:column;gap:12px"></div><button id="p-csv">Baixar horas extras do mês (planilha)</button></div></div>
+      <div class="card"><h2>Gastos lançados por categoria</h2><div class="body" id="p-cat"></div></div>
+      <div class="card"><h2>Mão de obra própria por função</h2><div class="body" id="p-func"></div></div>
+    </div>
+
+    <div class="stack" id="p-dre" hidden>
+      <div class="card"><div class="body">
+        <label>Período do DRE</label>
+        <div class="seg2" id="d-per"><button data-dp="m" aria-pressed="true">Mês</button><button data-dp="a" aria-pressed="false">Ano inteiro</button></div>
+        <p class="hint" id="d-info"></p>
+        <button class="primary" id="d-rec2">+ Lançar receita</button>
+      </div></div>
+      <div class="banner" id="d-norec" hidden>Nenhuma receita lançada neste período. O DRE precisa das receitas (medições e faturamento) para calcular o resultado.<button id="d-rec" class="primary" style="margin-top:8px;width:100%">Lançar receita</button></div>
+      <div class="card"><h2>DRE - Demonstrativo de Resultado</h2><div class="tw"><table class="dre" id="d-table"></table></div></div>
+      <div class="card" id="d-monthly" hidden><h2>Mês a mês</h2><div class="tw"><table class="dre sticky" id="d-mtable"></table></div></div>
+      <div class="card"><h2>Baixar DRE</h2><div class="body">
+        <button class="primary" id="d-pdf">Baixar DRE em PDF</button>
+        <button id="d-csv">Baixar DRE em planilha (CSV)</button>
+        <p class="hint">O PDF sai com logotipo, resumo e premissas. A planilha traz todos os meses e o total.</p>
+      </div></div>
+      <div class="card"><h2>Regras do DRE</h2><div class="body">
+        <div class="row"><label>Impostos sobre faturamento (%)<input id="c-imp" inputmode="decimal"></label><label>Encargos sobre a folha (%)<input id="c-enc" inputmode="decimal"></label></div>
+        <label>Cada categoria de gasto entra como</label>
+        <div id="c-cats" style="display:flex;flex-direction:column;gap:8px"></div>
+        <button id="d-save">Salvar regras do DRE</button>
+        <details><summary>Como o DRE é calculado</summary>
+          <p><b>Receita bruta:</b> receitas lançadas em Financeiro, pela data de cada lançamento.</p>
+          <p><b>Mão de obra própria:</b> salário do mês cheio dos mensalistas ativos vinculados à obra, mais a diária dos diaristas pelos dias em que ficaram como Presente no diário.</p>
+          <p><b>Horas extras:</b> as dos relatórios salvos. <b>Encargos:</b> o percentual acima sobre salários e horas extras.</p>
+          <p><b>Gastos:</b> os de categoria Custo direto e vinculados a uma obra entram nos custos. Os de categoria Despesa, ou sem obra, entram nas despesas operacionais.</p>
+          <p>Funcionários sem obra fixa entram nas despesas. Funcionários inativos ficam fora dos meses de salário, e quem não tem data de admissão conta a partir do primeiro registro do app. É um resultado gerencial, antes de IRPJ e CSLL.</p>
+        </details>
+      </div></div>
+    </div>
+  </section>
+</main>
+<nav aria-label="Abas"><div>
+  <button data-tab="rdo"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>Diário</button><button data-tab="calendario"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendário</button><button data-tab="equipe"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6M16 5a3.5 3.5 0 010 6.5M18 14.5c2 .8 3.2 2.600 3.500 5.500"/></svg>Equipe</button><button data-tab="gastos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><circle cx="12" cy="12.5" r="3"/></svg>Financeiro</button><button data-tab="painel"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 20v-7M12 20V5M17 20v-10"/></svg>Painel</button>
+</div></nav>
+<dialog id="dlg"><form id="dlg-form" class="body" novalidate></form></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="logo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
